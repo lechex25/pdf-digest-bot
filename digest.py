@@ -1,5 +1,5 @@
+import argparse
 import os
-import sys
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -8,8 +8,9 @@ from pypdf import PdfReader
 load_dotenv()
 
 
-def digest(path: str) -> str:
-    text = "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+def digest(path: str, pages: int | None = None) -> str:
+    reader = PdfReader(path)
+    text = "\n".join(page.extract_text() or "" for page in reader.pages[:pages])
     client = OpenAI(base_url=os.environ["LITELLM_API_BASE"], api_key=os.environ["LITELLM_API_KEY"])
     resp = client.chat.completions.create(
         model=os.environ.get("DIGEST_MODEL", "summary-small"),
@@ -19,4 +20,8 @@ def digest(path: str) -> str:
 
 
 if __name__ == "__main__":
-    print(digest(sys.argv[1]))
+    ap = argparse.ArgumentParser(description="One-page digest of a PDF")
+    ap.add_argument("pdf")
+    ap.add_argument("--pages", type=int, help="only read the first N pages")
+    args = ap.parse_args()
+    print(digest(args.pdf, args.pages))
